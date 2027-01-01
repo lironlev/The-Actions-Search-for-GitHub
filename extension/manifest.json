@@ -14,7 +14,7 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "github-actions-search@extension.local",
+      "id": "{0762ba53-67d8-4ea1-ab24-48a3fc4680f3}",
       "strict_min_version": "142.0",
       "data_collection_permissions": { "required": ["none"] }
     },
