@@ -157,6 +157,35 @@ const server = https.createServer({ cert: fs.readFileSync(process.env.CERT), key
     await type('login'); await until(`[...document.querySelectorAll('[role=option]')].map(e => e.pathname)`, ['/o/two/actions/runs/8940'], 'results belong to the new repository');
     await type('\uE00C'); await until(runs, [], 'Escape clears the search');
 
+    const favorites = group('Favorites');
+    const star = (name) => `#actions-search-root button[aria-label="Favorite: ${name}"]`;
+    const pressed = (name) => `document.querySelector('${star(name)}')?.getAttribute('aria-pressed')`;
+    const clickStar = async (name) => call('POST', `${sid}/element/${await find(star(name))}/click`, {});
+    for (const repo of ['o/old', 'o/new']) {
+      console.log(`# favorites, ${repo === 'o/new' ? 'newer' : 'older'} page`);
+      await go(`/${repo}/actions`);
+      await until(boxes, 1, 'one box'); await until(favorites, [], 'no favorites at first');
+      await type('workflow 39'); await until(pressed('Workflow 39'), 'false', 'a result has an empty star');
+      await clickStar('Workflow 39'); await until(pressed('Workflow 39'), 'true', 'clicking the star fills it');
+      await until('location.pathname', `/${repo}/actions`, 'and does not open the workflow');
+      await until(`document.activeElement.getAttribute('aria-label')`, 'Favorite: Workflow 39', 'and keeps the focus on the star');
+      await search('workflow'); await until(`${flows}.slice(0, 2)`, ['Workflow 39', 'Workflow 1'], 'favorites come first in the results');
+      await type('\uE00C'); await until(favorites, ['Workflow 39'], 'an empty box lists the favorites');
+      requests.length = 0;
+      await go(`/${repo}/actions`); await until(favorites, ['Workflow 39'], 'favorites are there after a reload');
+      assert(!requests.some((r) => /page=|partial/.test(r.path))); console.log('ok - without asking GitHub for anything');
+      await shot(`favorites-${repo.slice(2)}.png`);
+      await type('\uE007'); await until('location.pathname', `/${repo}/actions`, 'Enter in an empty box opens nothing');
+      await type('\uE015\uE007'); await until('location.pathname', `/${repo}/actions/workflows/wf-39.yml`, 'arrow down and Enter opens the favorite');
+      await until(favorites, ['Workflow 39'], 'favorites are on a workflow page too');
+      await clickStar('Workflow 39'); await until(favorites, [], 'clicking a filled star removes it');
+      await until(`document.activeElement.matches('#actions-search-root input')`, true, 'and the focus goes to the search box');
+      await go(`/${repo}/actions`); await until(boxes, 1, 'one box'); await until(favorites, [], 'still gone after a reload');
+    }
+    await type('workflow 39'); await until(pressed('Workflow 39'), 'false', 'star ready'); await clickStar('Workflow 39');
+    await until(pressed('Workflow 39'), 'true', 'starred in one repository');
+    await go('/o/two/actions'); await until(boxes, 1, 'one box'); await until(favorites, [], 'not a favorite in another repository');
+
     console.log('# GitHub refusing');
     failPages = true;
     await go('/o/r/actions'); await type('workflow 3');

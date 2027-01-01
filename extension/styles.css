@@ -32,6 +32,11 @@
   font-size: 12px;
 }
 
+/* The favorites have no status line above them to keep them off the box. */
+#actions-search-root .actions-search-status[hidden] + .actions-search-results {
+  margin-top: 6px;
+}
+
 #actions-search-root .actions-search-results {
   max-height: 60vh;
   overflow-y: auto;
@@ -40,8 +45,14 @@
   border-radius: 6px;
 }
 
+#actions-search-root .actions-search-line {
+  display: flex;
+  align-items: flex-start;
+}
+
 #actions-search-root .actions-search-results a {
-  display: block;
+  flex: 1;
+  min-width: 0;
   padding: 6px 8px;
   border-radius: 6px;
   color: inherit;
@@ -78,6 +89,33 @@
   font-size: 12px;
 }
 
+#actions-search-root .actions-search-star {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fgColor-muted, GrayText);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#actions-search-root .actions-search-star[aria-pressed="true"] {
+  color: var(--fgColor-attention, #9a6700);
+}
+
+#actions-search-root .actions-search-star:hover {
+  color: inherit;
+}
+
+#actions-search-root .actions-search-star:focus-visible {
+  outline: 2px solid var(--borderColor-accent-emphasis, Highlight);
+  outline-offset: -2px;
+}
+
 /* Touch screens: bigger targets, and text large enough that Firefox does not zoom in. */
 @media (pointer: coarse) {
   #actions-search-root input {
@@ -92,6 +130,11 @@
   #actions-search-root button {
     min-height: 44px;
     font-size: 14px;
+  }
+
+  #actions-search-root .actions-search-star {
+    width: 44px;
+    font-size: 20px;
   }
 }
 

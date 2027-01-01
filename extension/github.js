@@ -281,5 +281,5 @@ const GitHubActions = (() => {
   // Pages that list runs: all of them, or one workflow's.
   const listsRuns = (path) => /^\/[^/]+\/[^/]+\/actions(?:\/workflows\/.+)?\/?$/.test(path);
 
-  return { Collection, findSidebar, listsRuns, repoOf, runsPath };
+  return { Collection, findSidebar, listsRuns, repoOf, runsPath, workflow };
 })();

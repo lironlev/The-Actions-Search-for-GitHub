@@ -13,6 +13,7 @@
   function createSearch() {
     const github = new GitHubActions.Collection(location.pathname, () => render());
     const oneWorkflow = github.runsPath !== `/${github.repo}/actions`;
+    let favorites = [];
     let results = [];
     let active = -1;
     let timer;
@@ -42,7 +43,11 @@
 
     function setActive(index, scroll = true) {
       active = index;
-      rows().forEach((row, i) => row.setAttribute('aria-selected', String(i === index)));
+      rows().forEach((row, i) => {
+        row.setAttribute('aria-selected', String(i === index));
+        // Tab goes from the box to the highlighted row's star, not through all of them.
+        if (row.nextElementSibling) row.nextElementSibling.tabIndex = i === index ? 0 : -1;
+      });
       const row = rows()[index];
       if (row) {
         input.setAttribute('aria-activedescendant', row.id);
@@ -62,7 +67,48 @@
       return lines.join('. ').replace(/\.\. /g, '. ');
     }
 
-    function group(title, items, offset) {
+    // The saved name may be old, so use the one on the page when there is one.
+    const favoriteItems = () => favorites.map(({ id, name }) => {
+      const item = GitHubActions.workflow(name, id, github.repo);
+      return github.workflows.get(item.path) ?? item;
+    });
+
+    async function loadFavorites() {
+      try {
+        favorites = await FavoriteWorkflows.load(github.repo);
+        render();
+      } catch (error) {
+        console.warn('Actions Search: could not read the favorites', error);
+      }
+    }
+
+    async function toggleFavorite(item) {
+      try {
+        favorites = await FavoriteWorkflows.flip(github.repo, { id: item.details, name: item.name });
+      } catch (error) {
+        console.warn('Actions Search: could not save the favorite', error);
+        return;
+      }
+      render();
+      // The list was drawn again, so put the focus back.
+      (starOf(item.path) ?? input).focus({ preventScroll: true });
+    }
+
+    const starOf = (path) => [...box.querySelectorAll('.actions-search-star')].find((star) => star.dataset.path === path);
+
+    function createStar(item) {
+      const on = FavoriteWorkflows.has(favorites, item.details);
+      const star = element(
+        'button',
+        { type: 'button', className: 'actions-search-star', textContent: on ? '★' : '☆', title: on ? 'Remove from favorites' : 'Add to favorites' },
+        { 'aria-label': `Favorite: ${item.name}`, 'aria-pressed': String(on) },
+      );
+      star.dataset.path = item.path;
+      star.addEventListener('click', () => toggleFavorite(item));
+      return star;
+    }
+
+    function group(title, items, offset, starred = false) {
       if (!items.length) return [];
       const node = element('div', {}, { role: 'group', 'aria-label': title });
       node.append(
@@ -74,7 +120,9 @@
             { role: 'option' },
           );
           row.append(element('span', { textContent: item.name }), element('small', { textContent: item.note }));
-          return row;
+          const line = element('div', { className: 'actions-search-line' }, { role: 'none' });
+          line.append(row, ...(starred ? [createStar(item)] : []));
+          return line;
         }),
       );
       return [node];
@@ -84,11 +132,17 @@
       const query = input.value.trim();
       const selected = results[active]?.path;
       const scrolled = box.scrollTop;
-      const workflows = ActionsSearch.rank([...github.workflows.values()], query);
+      const workflows = query
+        ? FavoriteWorkflows.pinned(ActionsSearch.rank([...github.workflows.values()], query), favorites)
+        : favoriteItems();
       const runs = ActionsSearch.filter(github.newestRuns, query);
       results = [...workflows, ...runs];
 
-      box.replaceChildren(...group('Workflows', workflows, 0), ...group('Runs', runs, workflows.length));
+      const focused = box.contains(document.activeElement) ? document.activeElement.dataset.path : null;
+      box.replaceChildren(
+        ...group(query ? 'Workflows' : 'Favorites', workflows, 0, true),
+        ...group('Runs', runs, workflows.length),
+      );
       box.hidden = !results.length;
       box.scrollTop = scrolled;
       input.setAttribute('aria-expanded', String(results.length > 0));
@@ -97,9 +151,11 @@
       older.hidden = !query || !github.hasOlderRuns;
       older.disabled = github.runState === 'loading';
 
-      // Keep the highlighted row highlighted when more results arrive.
+      // Keep the highlighted row highlighted when more results arrive. With an
+      // empty box, highlight nothing, so that Enter does not open a favorite.
       const kept = results.findIndex((item) => item.path === selected);
-      setActive(kept !== -1 ? kept : results.length ? 0 : -1, false);
+      setActive(kept !== -1 ? kept : query && results.length ? 0 : -1, false);
+      if (focused) starOf(focused)?.focus({ preventScroll: true });
     }
 
     input.addEventListener('focus', () => github.loadWorkflows());
@@ -122,13 +178,14 @@
       if (event.isComposing) return;
       if (event.key === 'Escape') {
         input.value = '';
+        active = -1;
         render();
       } else if (event.key === 'Enter' && results[active]) {
         rows()[active].click();
       } else if (event.key === 'ArrowDown' && results.length) {
         setActive((active + 1) % results.length);
       } else if (event.key === 'ArrowUp' && results.length) {
-        setActive((active - 1 + results.length) % results.length);
+        setActive((active > 0 ? active : results.length) - 1);
       } else {
         return;
       }
@@ -136,6 +193,7 @@
       event.stopPropagation();
     });
 
+    loadFavorites();
     return root;
   }
 
